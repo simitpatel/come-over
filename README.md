@@ -2,7 +2,8 @@
 
 Party invites without the sign-up. Hosts pick a design, type over it and share a link. Guests reply with a name.
 
-- **No accounts.** Hosts get a private link (`/m/…`), guests get one to change their reply. Links are signed with `APP_SECRET`.
+- **No accounts.** Hosts get a private link (`/m/…`), guests get one to change their reply.
+- **The links are the keys.** The database can't be read without them. See below.
 - **Email is optional.** Guests who leave one get a confirmation and the host's updates. Hosts confirm their own address before they can email anyone.
 - **Email has a ceiling.** See below.
 
@@ -17,11 +18,32 @@ npm run e2e     # whole flow in headless Chrome, against a fake Resend
 
 Copy `.env.example` to `.env.local` to change settings.
 
+## What whoever runs it can read
+
+Everything people type is encrypted before it's stored, with a key derived from the link. The database keeps a hash to find each invite by, and nothing that opens one. `src/lib/secrets.ts` is the whole scheme, and `tests/core.test.ts` dumps every table to check it.
+
+| | Opens with |
+| --- | --- |
+| Title, host name, date, place, details, guest names | The invite link |
+| Guests' emails and notes, sent updates, the host's email and Resend key | The host link |
+| How many replied, what they chose, when, and the day it's deleted | Nothing: not encrypted |
+
+This is encryption at rest, **not end-to-end encryption**. Whoever runs a copy can still:
+
+- read sent emails in their Resend logs (kept about 30 days), including the private links inside them
+- see links in short-lived request logs
+- change the code to record links as they're used
+- check a guessed address against the never-email list
+
+Invites are deleted about 30 days after the event by a daily job. Lost links can't be recovered.
+
 ## Deploy
 
-Needs `APP_URL`, `APP_SECRET`, `DATABASE_URL` (Postgres), and, for email, `RESEND_API_KEY` and `RESEND_FROM`. Run `DATABASE_URL=… npm run migrate` once, and again after `src/lib/schema.sql` changes.
+Built for Vercel and any Postgres. Set everything in `.env.example`, then run `DATABASE_URL=… npm run migrate`, and again after `src/lib/schema.sql` changes. `vercel.json` schedules the daily cleanup; elsewhere, call `/api/cleanup` with `Authorization: Bearer $CRON_SECRET`.
 
-Never change `APP_SECRET` after launch: every link already sent would stop working.
+Never change or lose `APP_SECRET`. Every existing invite would become unreadable.
+
+Read `src/app/terms` and `src/app/privacy` before you launch. They describe this site, they weren't written by a lawyer, and they should match how you run yours.
 
 ## The email ceiling
 
@@ -33,8 +55,12 @@ Never change `APP_SECRET` after launch: every link already sent would stop worki
 
 Emails are counted before they go out, so simultaneous sends can't overshoot. Updates stop at 80% of the daily and monthly caps, leaving the rest for confirmations. An update that doesn't fit isn't sent at all.
 
-Hosts hear about this only when the update they're writing would come close to a cap or cross it. They can then copy the message for a group chat or add their own Resend key, which is encrypted, used for that invite only and not counted here.
+Hosts hear about this only when the update they're writing would come close to a cap or cross it. They can then copy the message for a group chat or add their own Resend key. It's used for that invite's updates only, and those aren't counted here. Reply confirmations always use the site's key, because the host's key can't be opened without the host link.
 
 ## Adding a design
 
 Add a prompt to `scripts/art.mjs` and run `npm run art -- name` (costs money on fal; the app itself never calls it). Export `public/art/name.jpg` (1440px wide, 4:5) and `name-email.jpg` (2:1), put a static TTF in `fonts/`, register it in `src/lib/fonts.ts` and `scripts/widths.mjs`, run that script, then describe the design in `src/lib/templates.ts`.
+
+## Licence
+
+Code: MIT. Fonts: SIL Open Font License, see `fonts/licenses`. The art in `public/art` was generated with fal.

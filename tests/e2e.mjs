@@ -10,7 +10,7 @@ const sent = [];
 const resend = http.createServer((q, r) => { let b = ''; q.on('data', (d) => (b += d)).on('end', () => { sent.push({ path: q.url, key: q.headers.authorization, body: JSON.parse(b) }); r.setHeader('content-type', 'application/json'); r.end('{"id":"x"}'); }); }).listen(MAIL);
 const server = spawn('node_modules/.bin/next', ['start', '-p', String(PORT)], { stdio: ['ignore', 'ignore', 'inherit'], env: {
   ...process.env, DATABASE_URL: '', PGLITE_DIR: 'memory://', APP_SECRET: 'e2e-secret-e2e-secret-e2e-secret-e2e', APP_URL: B, RESEND_BASE_URL: `http://localhost:${MAIL}`,
-  RESEND_API_KEY: 're_house', RESEND_FROM: 'Come Over <party@example.test>', EMAIL_CAP_EVENT: '10' } });
+  RESEND_API_KEY: 're_house', RESEND_FROM: 'Come Over <party@example.test>', EMAIL_CAP_EVENT: '10', REPORT_TO: 'owner@example.test', CRON_SECRET: 'cron' } });
 let browser;
 try {
   for (let i = 0; ; i++) { try { await fetch(B); break; } catch { assert(i < 50, 'server did not start'); await new Promise((r) => setTimeout(r, 200)); } }
@@ -94,6 +94,10 @@ try {
   const og = await fetch((await (await fetch(invite)).text()).match(/og:image" content="([^"]+)/)[1]);
   assert.equal(og.headers.get('content-type'), 'image/png');
 
+  // Cleanup needs its secret.
+  assert.equal((await fetch(`${B}/api/cleanup`)).status, 404);
+  assert.deepEqual(await (await fetch(`${B}/api/cleanup`, { headers: { authorization: 'Bearer cron' } })).json(), { deleted: 0 });
+
   if (SHOTS) {
     const m = await page(phone);
     await m.goto(`${B}/new?t=cake`); await shot(m, 'phone-new', true);
@@ -104,7 +108,15 @@ try {
       const p = await page(); await p.goto(invite); await p.check('[value=yes]'); await shot(p, `guest-${t}`); await p.context().close();
     }
   }
+  // A guest reports the invite, and the owner's emailed link takes it down.
+  await other.goto(invite); await other.click('text=Report this invite'); await other.fill('[name=reason]', 'This is a scam.');
+  await shot(other, 'report'); await other.click('text=Send the report'); await other.waitForSelector('[role=status]');
+  assert.deepEqual(sent.at(-1).body.to, ['owner@example.test']);
+  const down = sent.at(-1).body.text.match(/Take it down: (\S+)/)[1];
+  await other.goto(`${B}/privacy`); await shot(other, 'privacy', true); await other.goto(`${B}/terms`); await shot(other, 'terms', true);
+  await other.goto(down); await other.click('button'); await other.waitForSelector('[role=status]');
   assert.deepEqual(errors, []);
+  assert.equal((await fetch(invite)).status, 404);
   console.log('e2e passed');
 } finally {
   await browser?.close(); server.kill(); resend.close();

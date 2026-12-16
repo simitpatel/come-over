@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import type { Row } from './db';
 import { reserve, remaining } from './budget';
 import type { Remaining, Scope } from './notice';
-import { makeToken, unseal } from './secrets';
+import { makeToken, sign } from './secrets';
 import { dayLine, timeLine } from './time';
 import { TEMPLATES, type TemplateId } from './templates';
 
@@ -11,11 +11,12 @@ export const appUrl = () => (process.env.APP_URL ?? 'http://localhost:3000').rep
 export interface Message { to: string; subject: string; html: string; text: string; headers?: Record<string, string> }
 interface Sender { key: string; from: string; own: boolean }
 
-export function senderFor(event: Row): Sender | null {
-  if (event.own_key_enc && event.own_from) return { key: unseal(event.own_key_enc, event.id), from: event.own_from, own: true };
+export function houseSender(): Sender | null {
   const key = process.env.RESEND_API_KEY, from = process.env.RESEND_FROM;
   return key && from ? { key, from, own: false } : null;
 }
+/** For updates. A host's own key only opens with the host link, so everything else goes on ours. */
+const updateSender = (event: Row): Sender | null => (event.own ? { ...event.own, own: true } : houseSender());
 
 export class SendError extends Error { constructor(public status: number, message: string) { super(message); } }
 
@@ -40,22 +41,22 @@ export const sendWith = (s: { key: string; from: string }, m: Message) => post('
 
 /** One transactional email. Never throws: a reply or an event is saved whether or not email goes out. */
 export async function sendSingle(event: Row, m: Message): Promise<boolean> {
-  const s = senderFor(event);
+  const s = houseSender();
   if (!s) return false;
-  const slot = s.own ? null : await reserve(event.id, 1, 'single');
-  if (slot && !slot.ok) return false;
+  const slot = await reserve(event.id, 1, 'single');
+  if (!slot.ok) return false;
   try {
     await sendWith(s, m);
     return true;
   } catch (e) {
     console.error('email failed', e instanceof SendError ? e.status : 'unknown');
-    if (slot?.ok && e instanceof SendError && e.status) await slot.refund(1);
+    if (e instanceof SendError && e.status) await slot.refund(1);
     return false;
   }
 }
 
 export async function allowance(event: Row): Promise<Remaining> {
-  const s = senderFor(event);
+  const s = updateSender(event);
   if (s?.own) return { left: Number.MAX_SAFE_INTEGER, scope: 'event', eventUsed: 0, eventCap: Number.MAX_SAFE_INTEGER };
   const r = await remaining(event.id);
   return s ? r : { ...r, left: 0, scope: 'off' };
@@ -65,7 +66,7 @@ export const BATCH = 100;
 export type BulkResult = { sent: number; stopped?: 'error' | Scope };
 /** Send in batches of 100, reporting each batch as it lands so a failed run can resume. */
 export async function sendBulk(event: Row, messages: Message[], idempotency: string, onSent: (n: number) => Promise<void>): Promise<BulkResult> {
-  const s = senderFor(event);
+  const s = updateSender(event);
   if (!s) return { sent: 0, stopped: 'off' };
   const slot = s.own ? null : await reserve(event.id, messages.length, 'blast');
   if (slot && !slot.ok) return { sent: 0, stopped: slot.scope };
@@ -110,11 +111,12 @@ ${para(o.body)}
 }
 
 function guestExtras(event: Row, guest: Row) {
-  const unsub = `${appUrl()}/u/${makeToken('unsub', guest.id)}`;
+  // The token carries a keyed hash of the address, so "stop everything" works without our knowing it.
+  const unsub = `${appUrl()}/u/${makeToken('unsub', `${guest.id}.${sign('never-email', guest.email)}`)}`;
   return {
-    href: `${appUrl()}/e/${event.id}?r=${makeToken('guest', guest.id)}`,
+    href: `${appUrl()}/e/${event.invite}?r=${guest.secret}`,
     foot: `You left your email when you replied to ${esc(event.host_name)}’s invite. <a href="${unsub}" style="color:inherit">Stop these emails</a>`,
-    headers: { 'List-Unsubscribe': `<${appUrl()}/u/${makeToken('unsub', guest.id)}/one-click>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' },
+    headers: { 'List-Unsubscribe': `<${unsub}/one-click>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' },
   };
 }
 
@@ -123,7 +125,7 @@ export function hostLinkEmail(event: Row, verifySig: string): Message {
     to: event.host_email,
     subject: oneLine(`Your host link for ${event.title}`),
     ...layout(event, {
-      heading: 'Your invite is ready', cta: 'Open your host page', href: `${appUrl()}/m/${makeToken('manage', event.id)}?v=${verifySig}`,
+      heading: 'Your invite is ready', cta: 'Open your host page', href: `${appUrl()}/m/${event.host}?v=${verifySig}`,
       body: 'Keep this email. The button below is how you see replies, change details and message your guests. Anyone with the link can do the same, so don’t forward it.',
       foot: 'Someone entered this address when making an invite on Come Over. If that wasn’t you, ignore this email.',
     }),
@@ -139,4 +141,10 @@ export function updateEmail(event: Row, guest: Row, body: string): Message {
   const x = guestExtras(event, guest);
   return { to: guest.email, subject: oneLine(`Update from ${event.host_name}: ${event.title}`), headers: x.headers,
     ...layout(event, { heading: `${event.host_name} sent an update`, body, cta: 'See the invite', href: x.href, foot: x.foot }) };
+}
+
+export function reportEmail(to: string, event: Row, reason: string): Message {
+  const link = `${appUrl()}/e/${event.invite}`, remove = `${appUrl()}/takedown/${makeToken('takedown', event.id)}`;
+  const body = `${reason}\n\nThe invite: ${link}\nTake it down: ${remove}`;
+  return { to, subject: 'An invite was reported', text: body, html: `<p>${esc(reason).replace(/\n/g, '<br>')}</p><p><a href="${link}">See the invite</a></p><p><a href="${remove}">Take it down</a></p>` };
 }

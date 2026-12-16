@@ -32,17 +32,17 @@ export async function update(token: string, _: State, f: FormData): Promise<Stat
   if (!r.error) redirect(`/m/${token}`);
   return r;
 }
-export async function reply(eventId: string, token: string | null, _: State, f: FormData): Promise<State> {
+export async function reply(invite: string, token: string | null, _: State, f: FormData): Promise<State> {
   return attempt(async () => {
-    if (token) { await core.changeRsvp(token, fields(f)); revalidatePath(`/e/${eventId}`); return { ok: 'changed', token }; }
-    const r = await core.rsvp(eventId, fields(f), await ip());
-    revalidatePath(`/e/${eventId}`);
+    if (token) { await core.changeRsvp(invite, token, fields(f)); revalidatePath(`/e/${invite}`); return { ok: 'changed', token }; }
+    const r = await core.rsvp(invite, fields(f), await ip());
+    revalidatePath(`/e/${invite}`);
     return { ok: 'saved', ...r };
   });
 }
-export async function loadReply(eventId: string, token: string) {
-  const g = await core.guestByToken(token);
-  return g && g.event_id === eventId ? { name: g.name, status: g.status, plus_ones: g.plus_ones, email: g.email ?? '', note: g.note } : null;
+export async function loadReply(invite: string, token: string) {
+  const e = await core.getEvent(invite), g = e && (await core.guestByLink(e, token));
+  return g ? { name: g.name, status: g.status, plus_ones: g.plus_ones, email: g.email ?? '', note: g.note } : null;
 }
 export async function verify(token: string, sig: string) { return manage(token, () => core.verifyHost(token, sig)); }
 export async function emailLink(token: string, _: State, f: FormData): Promise<State> {
@@ -68,5 +68,11 @@ export async function ownKey(token: string, _: State, f: FormData): Promise<Stat
 }
 export async function dropKey(token: string) { return manage(token, () => core.removeOwnKey(token)); }
 export async function stopEmails(token: string, _: State, f: FormData): Promise<State> {
-  return attempt(async () => (await core.unsubscribe(token, f.get('all') === '1')) ? { ok: 'done' } : { error: 'This link has expired. The invite may have been deleted.' });
+  return attempt(async () => (await core.unsubscribe(token, f.get('all') === '1')) ? { ok: 'done' } : { error: 'This link doesn’t work. Check that you copied all of it.' });
+}
+export async function sendReport(invite: string, _: State, f: FormData): Promise<State> {
+  return attempt(async () => { await core.report(invite, f.get('reason'), await ip()); return { ok: 'sent' }; });
+}
+export async function remove(token: string, _: State): Promise<State> {
+  return attempt(async () => (await core.takeDown(token)) ? { ok: 'done' } : { error: 'This takedown link doesn’t work.' });
 }

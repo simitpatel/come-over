@@ -40,8 +40,8 @@ Promise<{ ok: true; refund: (n: number) => Promise<void> } | { ok: false; scope:
     await (await db()).tx(async (q: Q) => {
       for (const scope of ORDER) {
         const { rows } = await q.query(
-          `insert into counters(key, n) values ($1, $2)
-           on conflict (key) do update set n = counters.n + $2 returning n`, [k[scope], n]);
+          `insert into counters(key, n, expires_at) values ($1, $2, case when $3 then now() + interval '62 days' end)
+           on conflict (key) do update set n = counters.n + $2 returning n`, [k[scope], n, scope !== 'event']);
         if (rows[0].n > lim[scope]) throw new Over(scope);
       }
     });

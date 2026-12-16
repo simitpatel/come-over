@@ -89,6 +89,10 @@ form.split .card { width: min(100%, calc((100svh - 140px) * .8)); }
 .said { font-size: 24px; font-weight: 600; line-height: 1.2; }
 .who { display: grid; gap: 14px; padding-top: 20px; border-top: 1.5px solid var(--line); }
 .calendar { font-size: 15px; }
+.foot { display: flex; flex-wrap: wrap; gap: 4px 20px; }
+.prose { align-content: start; padding-top: 48px; }
+.prose section { display: grid; gap: 8px; }
+.prose li { margin-left: 1.1em; list-style: disc; }
 
 .home { padding: 0 clamp(16px, 3vw, 40px) 80px; }
 .home header { display: flex; justify-content: space-between; align-items: center; padding: 18px 0; }
@@ -101,6 +105,7 @@ form.split .card { width: min(100%, calc((100svh - 140px) * .8)); }
 .notes, .hosting { padding-top: 56px; }
 .notes { display: grid; grid-template-columns: repeat(2, minmax(0, 52ch)); gap: 32px 64px; }
 .notes p { margin-top: 6px; }
+.home footer { padding-top: 64px; }
 .hosting li { display: flex; gap: 16px; align-items: baseline; }
 
 .plain { max-width: 620px; margin: 0 auto; padding: 16vh 20px 60px; display: grid; gap: 20px; }

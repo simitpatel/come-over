@@ -30,7 +30,7 @@ async function open(): Promise<Db> {
   }
   if (process.env.VERCEL) throw new Error('DATABASE_URL is not set');
   const { PGlite } = await import('@electric-sql/pglite');
-  const dir = process.env.PGLITE_DIR ?? '.data/pg';
+  const dir = process.env.PGLITE_DIR ?? '.data/db';
   if (!dir.startsWith('memory:')) mkdirSync(dir, { recursive: true });
   const lite = await PGlite.create(dir);
   await lite.exec(readFileSync(join(process.cwd(), 'src/lib/schema.sql'), 'utf8'));
