@@ -1,0 +1,11 @@
+import localFont from 'next/font/local';
+const ui = localFont({ src: [{ path: '../../fonts/ui-400.ttf', weight: '400' }, { path: '../../fonts/ui-600.ttf', weight: '600' }], variable: '--f-ui' });
+const supper = localFont({ src: '../../fonts/supper.ttf', variable: '--f-supper', preload: false });
+const mirrorball = localFont({ src: '../../fonts/mirrorball.ttf', variable: '--f-mirrorball', preload: false });
+const cake = localFont({ src: '../../fonts/cake.ttf', variable: '--f-cake', preload: false });
+const picnic = localFont({ src: '../../fonts/picnic.ttf', variable: '--f-picnic', preload: false });
+const martini = localFont({ src: '../../fonts/martini.ttf', variable: '--f-martini', preload: false });
+const house = localFont({ src: '../../fonts/house.ttf', variable: '--f-house', preload: false });
+const midnight = localFont({ src: '../../fonts/midnight.ttf', variable: '--f-midnight', preload: false });
+const plain = localFont({ src: '../../fonts/plain.ttf', variable: '--f-plain', preload: false });
+export const fontVars = [ui, supper, mirrorball, cake, picnic, martini, house, midnight, plain].map((f) => f.variable).join(' ');
