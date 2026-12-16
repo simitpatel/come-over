@@ -1,0 +1,11 @@
+# Replaces .gitignore for deploys, so it repeats it.
+node_modules
+.next
+.git
+.env*
+.data
+art-src
+.vercel
+*.tsbuildinfo
+.DS_Store
+tests
