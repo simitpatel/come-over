@@ -18,6 +18,23 @@ npm run e2e     # whole flow in headless Chrome, against a fake Resend
 
 Copy `.env.example` to `.env.local` to change settings.
 
+## Bring your own accounts
+
+This repo contains no keys, and nothing in it connects to our site, database or email. To run your own copy online you need your own:
+
+| You provide | Setting | Where from |
+| --- | --- | --- |
+| Postgres database | `DATABASE_URL` | Any provider, such as Neon |
+| Email sending (optional) | `RESEND_API_KEY`, `RESEND_FROM` | A [Resend](https://resend.com) account with a domain you've verified |
+| Hosting | none | Vercel, or anywhere that runs Next.js |
+| App secret | `APP_SECRET` | Make one: `openssl rand -base64 36` |
+| Cleanup secret | `CRON_SECRET` | Make one: `openssl rand -hex 32` |
+| Your site's address | `APP_URL` | Your domain |
+| Where reports go (optional) | `REPORT_TO` | Your email address |
+| New art (optional) | `FAL_KEY`, only for `npm run art` | A [fal](https://fal.ai) account |
+
+To try it on your own computer you need none of these. Put real values in `.env.local` or your host's settings, never in a file you commit. Git ignores every `.env` file except `.env.example`, which must stay blank.
+
 ## What whoever runs it can read
 
 Everything people type is encrypted before it's stored, with a key derived from the link. The database keeps a hash to find each invite by, and nothing that opens one. `src/lib/secrets.ts` is the whole scheme, and `tests/core.test.ts` dumps every table to check it.
