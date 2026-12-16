@@ -12,6 +12,7 @@ Party invites without the sign-up. Hosts pick a design, type over it and share a
 npm install
 npm run dev     # embedded database in .data/, no email
 npm test
+npm run e2e     # whole flow in headless Chrome, against a fake Resend
 ```
 
 Copy `.env.example` to `.env.local` to change settings.

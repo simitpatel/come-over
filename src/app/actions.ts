@@ -62,7 +62,9 @@ export async function resume(token: string, id: string): Promise<State> {
   return attempt(async () => { const result = await core.resumeUpdate(token, id); revalidatePath(`/m/${token}`); return { result }; });
 }
 export async function ownKey(token: string, _: State, f: FormData): Promise<State> {
-  return manage(token, async () => core.saveOwnKey(token, fields(f), await ip()), 'Your key works. Updates will send from your address.');
+  const r = await manage(token, async () => core.saveOwnKey(token, fields(f), await ip()));
+  // Give back what they typed, except the key itself.
+  return r.error ? { ...r, from: f.get('from'), test_to: f.get('test_to') } : r;
 }
 export async function dropKey(token: string) { return manage(token, () => core.removeOwnKey(token)); }
 export async function stopEmails(token: string, _: State, f: FormData): Promise<State> {

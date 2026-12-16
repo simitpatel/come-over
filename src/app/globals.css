@@ -118,6 +118,7 @@ table { width: 100%; border-collapse: collapse; }
 th { font-size: 14px; text-align: left; }
 th, td { padding: 10px 14px 10px 0; border-bottom: 1px solid var(--line); vertical-align: top; overflow-wrap: anywhere; }
 td small { display: block; }
+td:nth-child(2), td:last-child { white-space: nowrap; }
 td:last-child { text-align: right; padding-right: 0; }
 td .link { padding: 0; font-size: 14px; }
 .composer, .over { display: grid; gap: 18px; justify-items: start; }
@@ -127,7 +128,7 @@ td .link { padding: 0; font-size: 14px; }
 .sent li { padding: 14px 0; border-top: 1px solid var(--line); }
 .sent p { white-space: pre-wrap; }
 dialog { width: min(480px, calc(100vw - 32px)); padding: 28px; border: 0; color: var(--ink); background: #fff; }
-dialog > * + *, dialog > div > * + * { margin-top: 16px; }
+dialog > * + *, dialog > form > * + * { margin-top: 16px; }
 dialog::backdrop { background: rgb(10 10 16 / .55); }
 
 @media (hover: hover) { .wall a:hover { transform: translateY(-4px); } }
@@ -142,6 +143,10 @@ dialog::backdrop { background: rgb(10 10 16 / .55); }
   .wall { grid-auto-flow: column; grid-auto-columns: 74vw; grid-template-columns: none; overflow-x: auto; scroll-snap-type: x mandatory; margin-inline: -16px; padding-inline: 16px; scroll-padding: 16px; }
   .wall li { scroll-snap-align: start; }
   .jump { display: flex; position: fixed; z-index: 3; inset: auto 20px calc(16px + env(safe-area-inset-bottom)); box-shadow: 0 6px 24px rgb(0 0 0 / .35); }
+  thead { position: absolute; clip-path: inset(50%); }
+  tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 16px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+  td { padding: 0; border: 0; }
+  td:nth-child(2) { text-align: right; }
   .host aside { position: static; max-width: 200px; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

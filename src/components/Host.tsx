@@ -1,5 +1,5 @@
 'use client';
-import { useActionState, useEffect, useRef, useState, useTransition } from 'react';
+import { useActionState, useEffect, useRef, useState, useTransition, type RefObject } from 'react';
 import { useRouter } from 'next/navigation';
 import { blast, cancel, destroy, dropGuest, dropKey, emailLink, ownKey, resume, verify, type State } from '@/app/actions';
 import { allowanceNotice, type Remaining } from '@/lib/notice';
@@ -37,6 +37,7 @@ export function Share({ url, message }: { url: string; message: string }) {
 
 interface ComposerProps { token: string; host: string; url: string; counts: { coming: number; all: number }; left: Remaining; canSend: boolean; own: string | null; hostEmail: string | null }
 export function Composer({ token, host, url, counts, left, canSend, own, hostEmail }: ComposerProps) {
+  const dialog = useRef<HTMLDialogElement>(null);
   const [body, setBody] = useState('');
   const [audience, setAudience] = useState<'coming' | 'all'>('coming');
   const [state, submit, pending] = useActionState(async (s: State, f: FormData) => {
@@ -58,7 +59,7 @@ export function Composer({ token, host, url, counts, left, canSend, own, hostEma
       <label className="field"><span>Message</span><textarea name="body" rows={4} maxLength={2000} required value={body} onChange={(e) => setBody(e.target.value)} placeholder="Door code is 4418. Bring a coat, we’ll be outside." /></label>
       <label className="field"><span>Send to</span><select name="audience" value={audience} onChange={(e) => setAudience(e.target.value as 'coming' | 'all')}>
         <option value="coming">Going and maybe ({counts.coming} with email)</option><option value="all">Everyone who replied ({counts.all} with email)</option></select></label>
-      {notice.level === 'near' && canSend && <p className="heads-up">After this one you’ll have {notice.leftAfter} free {notice.leftAfter === 1 ? 'email' : 'emails'} left. Reply confirmations use them too. <OwnKeyToggle token={token} hostEmail={hostEmail} /></p>}
+      {notice.level === 'near' && canSend && <p className="heads-up">After this one you’ll have {notice.leftAfter} free {notice.leftAfter === 1 ? 'email' : 'emails'} left. Reply confirmations use them too. <button type="button" className="link" onClick={() => dialog.current?.showModal()}>Use your own Resend key</button></p>}
       {state.error && <p role="alert" className="error">{state.error}</p>}
       {result && (result.stopped || !body) && <p role="status" className={result.stopped ? 'error' : 'good'}>{!result.stopped ? `Sent to ${people(result.sent)}.` : result.stopped === 'error' ? `Sent to ${result.sent} of ${result.total}. Resend stopped partway, and you can finish it below.` : 'That would go past the free emails left, so nothing was sent.'}</p>}
       {canSend && notice.level !== 'over' && <div className="actions"><button className="button" disabled={pending || !n || !body.trim()}>{pending ? 'Sending' : `Email ${people(n)}`}</button>
@@ -66,7 +67,9 @@ export function Composer({ token, host, url, counts, left, canSend, own, hostEma
     </form>
     {notice.level === 'over' && <div className="over"><p><strong>{why}</strong></p>
       <p>You can copy the message into your group chat, or send it through your own Resend account.</p>
-      <div className="actions">{body.trim() && <Copy text={`${body.trim()}\n${url}`} label="Copy for the group chat" />}</div><OwnKeyToggle token={token} hostEmail={hostEmail} /></div>}
+      <div className="actions">{body.trim() && <Copy text={`${body.trim()}\n${url}`} label="Copy for the group chat" />}</div><button type="button" className="link" onClick={() => dialog.current?.showModal()}>Use your own Resend key</button></div>}
+    {/* Outside the message form, so Enter in here can never send the update. */}
+    {!own && <OwnKeyDialog token={token} hostEmail={hostEmail} dialog={dialog} />}
     {!canSend && notice.level !== 'over' && <Confirm token={token} hostEmail={hostEmail} />}
     {own && <p className="fine">Sending from {own} with your Resend key. <Act run={() => dropKey(token)} label="Remove the key" /></p>}
   </>;
@@ -80,33 +83,19 @@ function Confirm({ token, hostEmail }: { token: string; hostEmail: string | null
     <button className="button" disabled={pending}>{pending ? 'Sending' : 'Send my host link'}</button></form>;
 }
 
-function OwnKeyToggle({ token, hostEmail }: { token: string; hostEmail: string | null }) {
-  const dialog = useRef<HTMLDialogElement>(null);
+function OwnKeyDialog({ token, hostEmail, dialog }: { token: string; hostEmail: string | null; dialog: RefObject<HTMLDialogElement | null> }) {
   const [state, submit, pending] = useActionState(ownKey.bind(null, token), {} as State);
-  return <>
-    <button type="button" className="link" onClick={() => dialog.current?.showModal()}>Use your own Resend key</button>
-    <dialog ref={dialog} aria-labelledby="own-h">
-      <h2 id="own-h" className="h2">Use your own Resend key</h2>
-      <p>You need a <a href="https://resend.com" target="_blank" rel="noreferrer">Resend</a> account with a verified domain. A key with sending access only is enough. We store it encrypted, use it for this invite only, and send one test email now.</p>
-      {/* Not a nested form: a dialog inside the composer's markup submits through its own button. */}
-      <OwnKeyFields submit={submit} pending={pending} state={state} hostEmail={hostEmail} close={() => dialog.current?.close()} />
-    </dialog>
-  </>;
-}
-function OwnKeyFields({ submit, pending, state, hostEmail, close }: { submit: (f: FormData) => void; pending: boolean; state: State; hostEmail: string | null; close: () => void }) {
-  const box = useRef<HTMLDivElement>(null);
-  const [, start] = useTransition();
-  return <div ref={box}>
-    <label className="field"><span>API key</span><input data-k="key" type="password" autoComplete="off" placeholder="re_" /></label>
-    <label className="field"><span>Send from</span><input data-k="from" type="email" placeholder="you@yourdomain.com" /></label>
-    <label className="field"><span>Send the test to</span><input data-k="test_to" type="email" defaultValue={hostEmail ?? ''} /></label>
-    {state.error && <p role="alert" className="error">{state.error}</p>}{state.ok && <p role="status" className="good">{state.ok}</p>}
-    <div className="actions"><button type="button" className="button" disabled={pending} onClick={() => {
-      const f = new FormData();
-      box.current!.querySelectorAll<HTMLInputElement>('input[data-k]').forEach((i) => f.set(i.dataset.k!, i.value));
-      start(() => submit(f));
-    }}>{pending ? 'Testing' : 'Test and save'}</button><button type="button" className="button quiet" onClick={close}>Close</button></div>
-  </div>;
+  return <dialog ref={dialog} aria-labelledby="own-h">
+    <h2 id="own-h" className="h2">Use your own Resend key</h2>
+    <p>You need a <a href="https://resend.com" target="_blank" rel="noreferrer">Resend</a> account with a verified domain. A key with sending access only is enough. We store it encrypted, use it for this invite only, and send one test email now.</p>
+    <form action={submit}>
+      <label className="field"><span>API key</span><input name="key" type="password" autoComplete="off" required placeholder="re_" /></label>
+      <label className="field"><span>Send from</span><input name="from" type="email" required defaultValue={(state.from as string) ?? ''} placeholder="you@yourdomain.com" /></label>
+      <label className="field"><span>Send the test to</span><input name="test_to" type="email" required defaultValue={(state.test_to as string) ?? hostEmail ?? ''} /></label>
+      {state.error && <p role="alert" className="error">{state.error}</p>}
+      <div className="actions"><button className="button" disabled={pending}>{pending ? 'Testing' : 'Test and save'}</button><button type="button" className="button quiet" onClick={() => dialog.current?.close()}>Close</button></div>
+    </form>
+  </dialog>;
 }
 
 /** A small action; with `confirm`, the first press asks and the second does it. */
