@@ -47,7 +47,7 @@ export default async function Invite({ params, searchParams }: Props) {
           {(['yes', 'maybe'] as const).map((s) => names(s).length > 0 && <div key={s}><h2>{s === 'yes' ? 'Going' : 'Maybe'} ({head(s)})</h2><p>{names(s).join(', ')}</p></div>)}
         </section>}
         {!e.cancelled_at && !over && <p className="calendar">Add to <a href={`/e/${e.invite}/ics`}>Apple or Outlook calendar</a> or <a href={googleCalendarUrl(e as any, `${appUrl()}/e/${e.invite}`)} target="_blank" rel="noreferrer">Google Calendar</a></p>}
-        <p className="fine foot"><Link href="/">Made with Come Over</Link> <Link href="/privacy">Privacy</Link> {reportsOn() && <Link href={`/e/${e.invite}/report`} prefetch={false}>Report this invite</Link>}</p>
+        <p className="fine foot"><Link href="/">Made with Come Over</Link> {reportsOn() && <Link href={`/e/${e.invite}/report`} prefetch={false}>Report this invite</Link>}</p>
       </div>
     </main>
   );

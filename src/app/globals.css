@@ -90,9 +90,6 @@ form.split .card { width: min(100%, calc((100svh - 140px) * .8)); }
 .who { display: grid; gap: 14px; padding-top: 20px; border-top: 1.5px solid var(--line); }
 .calendar { font-size: 15px; }
 .foot { display: flex; flex-wrap: wrap; gap: 4px 20px; }
-.prose { align-content: start; padding-top: 48px; }
-.prose section { display: grid; gap: 8px; }
-.prose li { margin-left: 1.1em; list-style: disc; }
 
 .home { padding: 0 clamp(16px, 3vw, 40px) 80px; }
 .home header { display: flex; justify-content: space-between; align-items: center; padding: 18px 0; }

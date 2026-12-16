@@ -113,7 +113,7 @@ try {
   await shot(other, 'report'); await other.click('text=Send the report'); await other.waitForSelector('[role=status]');
   assert.deepEqual(sent.at(-1).body.to, ['owner@example.test']);
   const down = sent.at(-1).body.text.match(/Take it down: (\S+)/)[1];
-  await other.goto(`${B}/privacy`); await shot(other, 'privacy', true); await other.goto(`${B}/terms`); await shot(other, 'terms', true);
+  await other.goto(B); assert.equal(await other.getAttribute('footer a', 'href'), 'https://twitter.com/simitpatel'); await shot(other, 'home', true);
   await other.goto(down); await other.click('button'); await other.waitForSelector('[role=status]');
   assert.deepEqual(errors, []);
   assert.equal((await fetch(invite)).status, 404);

@@ -21,7 +21,7 @@ export default function Home() {
         <div><h2 className="h2">For your guests</h2><p>One page with the plan and three buttons: going, maybe, can’t go. They can change their mind later, add a plus-one, or put it in their calendar.</p></div>
         <div><h2 className="h2">For you</h2><p>A private host link with the headcount and every note. Guests who leave an email get your updates. For everyone else, copy the same message into the group chat.</p></div>
       </section>
-      <footer className="fine foot"><Link href="/privacy">Privacy</Link><Link href="/terms">Terms</Link></footer>
+      <footer className="fine">Made by <a href="https://twitter.com/simitpatel" target="_blank" rel="noreferrer">@simitpatel</a></footer>
     </main>
   );
 }

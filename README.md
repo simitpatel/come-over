@@ -60,7 +60,7 @@ Built for Vercel and any Postgres. Set everything in `.env.example`, then run `D
 
 Never change or lose `APP_SECRET`. Every existing invite would become unreadable.
 
-Read `src/app/terms` and `src/app/privacy` before you launch. They describe this site, they weren't written by a lawyer, and they should match how you run yours.
+There are no terms or privacy pages here. If you run a public copy, write your own to match how you run it.
 
 ## The email ceiling
 
